@@ -5,7 +5,7 @@
  */
 import type { FacetOption, RegionCatalog, Therapist, TherapyType } from './catalog.js';
 
-import { SYNONYMS } from './synonyms.js';
+import { MINOR_PATTERNS, RISK_PATTERNS, SUPERSEDES, SYNONYMS } from './synonyms.js';
 
 export { SYNONYMS };
 
@@ -101,23 +101,29 @@ export function resolveTerms(
     // 2. exact synonym
     const exactSyn = options.filter((o) => synonymsOf(suffixOf(o)).includes(n));
     if (exactSyn.length) {
-      exactSyn.slice(0, maxPerTerm).forEach((o) => push(term, o));
+      specific(exactSyn).slice(0, maxPerTerm).forEach((o) => push(term, o));
       continue;
     }
     // 3. a synonym or label phrase contained in the term
-    const hits: { o: FacetOption; weight: number }[] = [];
+    let hits: { o: FacetOption; weight: number; phrase?: string }[] = [];
     for (const o of options) {
       const phrases = [
         ...synonymsOf(suffixOf(o)),
         ...labelsOf(o).map((l) => normalize(l.replace(/\(.*?\)/g, ''))),
         normalize(suffixOf(o).replace(/_/g, ' ')),
       ];
-      let best = 0;
+      let best = '';
       for (const p of phrases) {
-        if (p.length >= 3 && containsPhrase(n, p)) best = Math.max(best, p.length);
+        if (p.length >= 3 && p.length > best.length && containsPhrase(n, p)) best = p;
       }
-      if (best) hits.push({ o, weight: best });
+      if (best) hits.push({ o, weight: best.length, phrase: best });
     }
+    // "gaming addiction" is one topic: drop a hit whose phrase is only a part of another hit's longer phrase.
+    hits = hits.filter(
+      (h) => !hits.some((other) => other !== h && other.phrase !== h.phrase && containsPhrase(other.phrase!, h.phrase!)),
+    );
+    const keep = new Set(specific(hits.map((h) => h.o)));
+    hits = hits.filter((h) => keep.has(h.o));
     // 4. the term is a sub-phrase of a label
     if (!hits.length && n.length >= 4) {
       for (const o of options) {
@@ -144,6 +150,27 @@ export function resolveTerms(
     else unmatched.push(term);
   }
   return { resolved, unmatched };
+}
+
+/** Drop broader codes when a more specific one matched the same term (see SUPERSEDES). */
+function specific(options: FacetOption[]): FacetOption[] {
+  const suffixes = new Set(options.map((o) => o.code.split('.').pop()!));
+  const dropped = new Set<string>();
+  for (const s of suffixes) for (const broader of SUPERSEDES[s] ?? []) dropped.add(broader);
+  const kept = options.filter((o) => !dropped.has(o.code.split('.').pop()!));
+  return kept.length ? kept : options;
+}
+
+/** Terms that suggest the person may be at risk (suicide, self-harm, "crisis" on its own). */
+export function isRiskTerm(term: string): boolean {
+  const n = normalize(term);
+  return RISK_PATTERNS.some((re) => re.test(n));
+}
+
+/** Terms that say the client is a child or teenager. */
+export function isMinorTerm(term: string): boolean {
+  const n = normalize(term);
+  return MINOR_PATTERNS.some((re) => re.test(n));
 }
 
 export function resolveLanguage(term: string, catalog: RegionCatalog): string | null {

@@ -18,11 +18,14 @@ import {
   CONCERN_MIN,
   type RankedTherapist,
   ageRangeOf,
+  isMinorTerm,
+  isRiskTerm,
   levelWord,
   rankTherapists,
   resolveLanguage,
   resolveTerms,
 } from './match.js';
+import { REGION_MARKET, regionNow } from './feed.js';
 import { type Availability, type SlotSource, availabilityFactor } from './slots.js';
 
 export const SERVER_NAME = 'pleso-therapist-finder';
@@ -39,7 +42,9 @@ Tools:
 
 Reading results: a therapist is only returned for a concern they say they work with. "match": "full" means they cover everything asked; "partial" means only some of it (see "not_covered"). If "unrecognised_terms" is not empty, call list_concerns and search again with the closest codes instead of presenting the results as a match for those words. Prices are the same for every therapist in a region.
 
-Regions: "en" (English, worldwide), "ua" (Ukrainian), "pl" (Polish), "ro" (Romanian). Pick the region from the language the person wants therapy in.
+Regions: "en" (English, worldwide, prices in GBP), "ua" (Ukrainian, UAH), "pl" (Polish, PLN), "ro" (Romanian, also for Moldova, RON). Pick the region from the language the person wants therapy in, not from where they live. Russian speakers: use "ua" with language "Russian" (most Ukrainian-region therapists also work in Russian). Other languages (German, Spanish, Hindi…): there is no region for them; search "en" with the language filter, a few therapists speak them. Couple therapy exists only in "ua" and "pl".
+
+Who it is for: adults aged 18 and over. The directory has no child or teen therapists to filter by; for someone under 18, say so and suggest local child and adolescent services (Pleso's Terms describe a parent/guardian process).
 
 Safety: ${SAFETY_NOTE}
 
@@ -118,6 +123,12 @@ function describeAvailability(a: Availability | undefined) {
             : `Next open slot on ${a.next_open_day}.`,
   };
 }
+
+const ADULTS_ONLY_NOTE =
+  'Pleso is a service for adults aged 18 and over, and its therapists are not listed by experience with children or teenagers. For someone under 18, say this plainly and suggest local child and adolescent services; Pleso\'s Terms describe a parent/guardian process for minors.';
+
+const RISK_NOTE =
+  'SAFETY FIRST: the request mentions suicide, self-harm or a crisis. Before showing therapists, give the emergency number and crisis lines (get_crisis_resources with the person\'s country) and check that they are safe. Pleso is not an emergency service; the earliest session is usually the next day.';
 
 const AVAILABILITY_NOTE =
   'Availability is a snapshot from the last few minutes. The exact times are chosen on the profile page, which shows them in the person\'s own time zone.';
@@ -212,7 +223,16 @@ export function createServer(source: CatalogSource, options: ServerOptions = {})
       withCatalog(source, args.region, async (cat) => {
         const facets = facetsFor(cat, args.therapy_type);
         const notes: string[] = [];
-        const concerns = resolveTerms(args.concerns, facets.concerns);
+        const allTerms = [...args.concerns, ...(args.methods ?? []), ...(args.client_groups ?? [])];
+        // Risk words are not a search topic: they trigger the safety note and, where Pleso
+        // publishes it, narrow the list to therapists who say they work with suicidal clients.
+        const riskTerms = args.concerns.filter(isRiskTerm);
+        const minorTerms = allTerms.filter(isMinorTerm);
+        const concernTerms = args.concerns.filter((t) => !riskTerms.includes(t) && !isMinorTerm(t));
+        const groupTerms = (args.client_groups ?? []).filter((t) => !isMinorTerm(t));
+        if (riskTerms.length) notes.push(RISK_NOTE);
+        if (minorTerms.length) notes.push(ADULTS_ONLY_NOTE);
+        const concerns = resolveTerms(concernTerms, facets.concerns);
         // Couple therapy has its own short list of topics. A term that is not on it ("anxiety")
         // is looked up among the individual topics, and couple therapists are ranked by that.
         if (args.therapy_type === 'couple' && concerns.unmatched.length && cat.facets.individual) {
@@ -226,7 +246,12 @@ export function createServer(source: CatalogSource, options: ServerOptions = {})
           }
         }
         const methods = resolveTerms(args.methods ?? [], facets.methods, 1);
-        const groups = resolveTerms(args.client_groups ?? [], facets.client_groups, 1);
+        const groups = resolveTerms(groupTerms, facets.client_groups, 1);
+        const riskGroup = facets.client_groups.find((o) => o.code.endsWith('.suicidal_thoughts'));
+        if (riskTerms.length && riskGroup && !groups.resolved.some((r) => r.code === riskGroup.code)) {
+          groups.resolved.push({ term: riskTerms[0]!, code: riskGroup.code, label: riskGroup.label });
+          notes.push('Only therapists who say they work with people with suicidal thoughts count as a full match here.');
+        }
         let languageCode: string | undefined;
         if (args.language) {
           languageCode = resolveLanguage(args.language, cat) ?? undefined;
@@ -236,18 +261,29 @@ export function createServer(source: CatalogSource, options: ServerOptions = {})
         const nothingRecognised =
           unrecognised.length > 0 && !concerns.resolved.length && !methods.resolved.length && !groups.resolved.length;
 
+        const hard = { therapyType: args.therapy_type, gender: args.therapist_gender, ageRange: args.therapist_age, language: languageCode };
         let ranked: RankedTherapist[] = [];
         if (!nothingRecognised) {
           ranked = rankTherapists(cat.therapists, {
-            therapyType: args.therapy_type,
+            ...hard,
             concerns: concerns.resolved.map((r) => r.code),
             methods: methods.resolved.map((r) => r.code),
             clientGroups: groups.resolved.map((r) => r.code),
-            gender: args.therapist_gender,
-            ageRange: args.therapist_age,
-            language: languageCode,
-            unrecognisedShare: args.concerns.length ? concerns.unmatched.length / args.concerns.length : 0,
+            unrecognisedShare: concernTerms.length ? concerns.unmatched.length / concernTerms.length : 0,
           });
+        }
+        // How many therapists use the requested method at all, so "nobody does EMDR here" is said outright.
+        let usingMethods: { with_these_filters: number; in_region: number } | null = null;
+        if (methods.resolved.length) {
+          const codes = methods.resolved.map((r) => r.code);
+          const count = (c: typeof hard | { therapyType: TherapyType }) =>
+            rankTherapists(cat.therapists, { ...c, concerns: [], clientGroups: [], methods: codes }).length;
+          usingMethods = { with_these_filters: count(hard), in_region: count({ therapyType: args.therapy_type }) };
+          const names = methods.resolved.map((r) => r.label).join(' or ');
+          if (!usingMethods.in_region) notes.push(`No ${args.therapy_type} therapist in region "${cat.region}" lists ${names} as a method they use.`);
+          else if (!usingMethods.with_these_filters) {
+            notes.push(`No therapist matching the gender, age and language filters uses ${names}; ${usingMethods.in_region} therapist(s) in the region do without those filters.`);
+          }
         }
         const full = ranked.filter((r) => r.fit === 'full');
         const partial = ranked.filter((r) => r.fit === 'partial');
@@ -262,13 +298,15 @@ export function createServer(source: CatalogSource, options: ServerOptions = {})
         const order = candidates
           .map((r, index) => {
             const factor = availabilityFactor(availability.get(r.therapist.id));
-            return { r, index, bookable: factor > 0, key: (r.score ?? 100) * factor };
+            return { r, index, bookable: factor > 0, factor };
           })
+          // Score first, so the list reads top-down; sooner availability breaks ties.
           .sort(
             (a, b) =>
               (a.r.fit === b.r.fit ? 0 : a.r.fit === 'full' ? -1 : 1) ||
               Number(b.bookable) - Number(a.bookable) ||
-              b.key - a.key ||
+              (b.r.score ?? 0) - (a.r.score ?? 0) ||
+              b.factor - a.factor ||
               a.index - b.index,
           )
           .map((x) => x.r);
@@ -306,6 +344,11 @@ export function createServer(source: CatalogSource, options: ServerOptions = {})
             language: languageCode ? (cat.labels[languageCode] ?? languageCode) : null,
           },
           unrecognised_terms: unrecognised,
+          ...(riskTerms.length ? { safety_alert: RISK_NOTE } : {}),
+          today: regionNow(new Date(), cat.region).slice(0, 10),
+          time_zone: REGION_MARKET[cat.region].timeZone,
+          currency: REGION_MARKET[cat.region].currency,
+          therapists_using_requested_methods: usingMethods,
           total_matching_therapists: full.length,
           /** Of the full matches: those for whom every concern asked is main expertise or strong experience. */
           strong_matches: concerns.resolved.length ? full.filter((r) => r.concernLevels.every((c) => c.level >= 4)).length : null,
@@ -331,6 +374,7 @@ export function createServer(source: CatalogSource, options: ServerOptions = {})
               matched_client_groups: r.matchedGroups.map((c) => cat.labels[c] ?? c),
               main_methods: namesAt(t, cat, codesOf(facets.methods), (l) => l >= 3, 5),
               years_of_experience: t.experienceYears,
+              education: t.diplomas.slice(0, 3).map((d) => d.title).filter(Boolean),
               gender: t.gender,
               languages: languagesOf(t, cat),
               therapy_types: t.therapyTypes,
@@ -464,6 +508,8 @@ export function createServer(source: CatalogSource, options: ServerOptions = {})
               audience: REGION_INFO[r].audience,
               therapy_types: Object.keys(cat.facets),
               therapists: cat.therapists.length,
+              currency: REGION_MARKET[r].currency,
+              therapist_languages: [...new Set(cat.therapists.flatMap((t) => t.languages))].map((c) => cat.labels[c] ?? c),
               prices: cat.prices,
               price_notes: cat.priceNotes ?? {},
               browse_url: link.catalog(r),
@@ -477,6 +523,16 @@ export function createServer(source: CatalogSource, options: ServerOptions = {})
       return ok({
         about:
           'Pleso is an online psychotherapy platform. Therapists are vetted for education and experience; sessions are 50-minute video calls (80 minutes for couples) booked and paid on pleso.me. The price is the same for every therapist in a region. Clients can switch therapist at any time.',
+        who_it_is_for:
+          'Adults aged 18 and over. Therapists are not listed by experience with children or teenagers; the Terms describe a parent/guardian process for minors.',
+        choosing_a_region: [
+          'Pick the region by the language of therapy, not by where the person lives: en works worldwide.',
+          'Russian speakers: region ua with language "Russian".',
+          'Moldova and Romanian speakers abroad: region ro.',
+          'No region exists for other languages (German, Spanish…). A few therapists in a region speak them: search with the language filter and check therapist_languages.',
+          'Couple therapy is offered only in ua and pl.',
+          'Prices are charged in the region currency (en GBP, ua UAH, pl PLN, ro RON).',
+        ],
         how_to_start: [
           'Pick a therapist (search_therapists) or take the free matching quiz.',
           "Open the therapist's profile_url on pleso.me, choose a time slot, and pay for a single session or a bundle (the \"from\" prices are bundle prices; a single session costs more).",

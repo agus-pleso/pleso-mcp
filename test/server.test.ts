@@ -211,4 +211,30 @@ describe('MCP server', () => {
     expect(utmSourceFromUserAgent(undefined)).toBe('ai_assistant');
     expect(utmSourceFromUserAgent('Google')).toBe('ai_assistant'); // what Firebase's proxy sends for everyone
   });
+
+  it('leads with safety for risk words and says Pleso is for adults', async () => {
+    const risk = (await call('search_therapists', { concerns: ['suicidal thoughts', 'anxiety'], limit: 1 })).structuredContent;
+    expect(risk.safety_alert).toMatch(/SAFETY FIRST/);
+    expect(risk.notes[0]).toMatch(/SAFETY FIRST/);
+    expect(risk.unrecognised_terms).toEqual([]); // not treated as an unknown word, no score penalty
+    expect(risk.interpreted_as.concerns.map((c: any) => c.code)).toEqual(['issue.personal.anxiety_fear']);
+    const teen = (await call('search_therapists', { concerns: ['anxiety'], client_groups: ['teenagers'], limit: 1 })).structuredContent;
+    expect(teen.notes.join(' ')).toMatch(/adults aged 18 and over/);
+    expect(teen.unrecognised_terms).toEqual([]);
+    const info = (await call('get_pleso_info', { region: 'en' })).structuredContent;
+    expect(info.who_it_is_for).toMatch(/18/);
+    expect(info.regions[0].currency).toBe('GBP');
+  });
+
+  it('lists results by score, states the date, and says when nobody uses a method', async () => {
+    const s = (await call('search_therapists', { concerns: ['anxiety'], limit: 10 })).structuredContent;
+    const scores = s.therapists.map((t: any) => t.match_score);
+    expect(scores).toEqual([...scores].sort((a, b) => b - a));
+    expect(s.today).toMatch(/^\d{4}-\d\d-\d\d$/);
+    expect(s.time_zone).toBe('Europe/London');
+    expect(s.therapists[0].education).toEqual(['MSc Counselling']);
+    const emdr = (await call('search_therapists', { concerns: ['anxiety'], methods: ['EMDR'] })).structuredContent;
+    expect(emdr.therapists_using_requested_methods).toEqual({ with_these_filters: 0, in_region: 0 });
+    expect(emdr.notes.join(' ')).toMatch(/lists EMDR as a method/);
+  });
 });

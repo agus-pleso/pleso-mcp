@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildCatalog, parseCatalogPage } from '../src/catalog.js';
-import { rankTherapists, resolveLanguage, resolveTerms } from '../src/match.js';
+import { isMinorTerm, isRiskTerm, rankTherapists, resolveLanguage, resolveTerms } from '../src/match.js';
 import { catalogHtml, therapistRaw } from './fixture.js';
 
 const now = new Date('2026-11-11');
@@ -107,6 +107,38 @@ describe('resolveTerms in other languages', () => {
   it('understands imposter syndrome', () => {
     const en = [{ code: 'issue.personal.self_esteem', slug: 'self-esteem', label: 'Low Self-Esteem' }];
     expect(resolveTerms(['imposter syndrome'], en).resolved[0]?.code).toBe('issue.personal.self_esteem');
+  });
+});
+
+describe('specific topics and safety words', () => {
+  const opts = [
+    { code: 'issue.personal.addiction', slug: 'addiction', label: 'Substance Addictions (incl. alcohol, smoking, drugs)' },
+    { code: 'issue.personal.addiction_gaming', slug: 'addiction-gaming', label: 'Behavioral Addictions (incl. gaming, gambling, porn)' },
+    { code: 'issue.personal.emotional_burnout', slug: 'emotional-burnout', label: 'Emotional Burnout', local_label: 'Емоційне вигорання' },
+    { code: 'issue.personal.work_life_balance', slug: 'work-life-balance', label: 'Work-Life Balance (Burnout, Motivation)' },
+    { code: 'issue.personal.age_crisis', slug: 'age-crisis', label: 'Age-Related Crisis' },
+  ];
+  const codes = (t: string) => resolveTerms([t], opts).resolved.map((r) => r.code);
+  it('keeps the specific topic only', () => {
+    expect(codes('gaming addiction')).toEqual(['issue.personal.addiction_gaming']);
+    expect(codes('alcohol addiction')).toEqual(['issue.personal.addiction']);
+    expect(codes('burnout')).toEqual(['issue.personal.emotional_burnout']);
+    expect(codes('вигорання')).toEqual(['issue.personal.emotional_burnout']);
+  });
+  it('still maps burnout to work-life balance where that is the only code', () => {
+    expect(resolveTerms(['burnout'], opts.filter((o) => !o.code.endsWith('emotional_burnout'))).resolved[0]?.code).toBe(
+      'issue.personal.work_life_balance',
+    );
+  });
+  it('spots risk words in four languages without flagging ordinary ones', () => {
+    for (const t of ['suicidal thoughts', 'crisis', 'self-harm', 'думаю покінчити з усім', 'суицид', 'myśli samobójcze', 'gânduri sinucigașe']) {
+      expect(isRiskTerm(t), t).toBe(true);
+    }
+    for (const t of ['midlife crisis', 'anxiety', 'end my relationship', 'криза середнього віку']) expect(isRiskTerm(t), t).toBe(false);
+  });
+  it('spots that the client is a minor', () => {
+    for (const t of ['teenagers', 'my 15-year-old son', 'child', 'підліток', 'nastolatek']) expect(isMinorTerm(t), t).toBe(true);
+    for (const t of ['childhood trauma', 'parenting', 'students']) expect(isMinorTerm(t), t).toBe(false);
   });
 });
 

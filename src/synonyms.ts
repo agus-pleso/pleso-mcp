@@ -110,6 +110,8 @@ export const SYNONYMS: Record<string, string[]> = {
   ],
   addiction_gaming: [
     'gambling', 'gaming', 'porn', 'pornography', 'behavioral addiction', 'behavioural addiction',
+    'gaming addiction', 'game addiction', 'video game addiction', 'gambling addiction', 'porn addiction', 'internet addiction',
+    'phone addiction', 'social media addiction', 'ігрова залежність', 'игровая зависимость',
     'hazard', 'gry komputerowe', 'uzależnienie od gier', 'jocuri de noroc', 'dependență de jocuri',
   ],
   addiction_family: ['alcoholic parent', 'addicted partner', 'family addiction'],
@@ -423,3 +425,33 @@ export const LOCAL_LABEL_OVERRIDES: Record<string, Record<string, string>> = {
   pl: { 'group.personal.suicidal_thoughts': 'Osoby z myślami samobójczymi' },
   ro: { 'group.personal.suicidal_thoughts': 'Persoane cu gânduri sinucigașe' },
 };
+
+/**
+ * When one term matches both a specific code and a broader one, keep the specific one.
+ * Key and values are code suffixes: "burnout" in Ukraine means `emotional_burnout`, not also `work_life_balance`.
+ */
+export const SUPERSEDES: Record<string, string[]> = {
+  emotional_burnout: ['work_life_balance', 'apathy'],
+  depression: ['apathy', 'mood_disorders'],
+  ptsd: ['stress_reaction', 'traumatic_events'],
+  eating_disorders: ['behavioural_disorders'],
+  selfharm: ['behavioural_disorders'],
+  addiction_gaming: ['addiction'],
+  brink_divorce: ['divorce'],
+};
+
+/** Words that signal possible risk to life. Matched on the normalised term (lower case, no diacritics). */
+export const RISK_PATTERNS: RegExp[] = [
+  /suicid/, /kill (my|him|her|them)sel/, /end (it all|my life)/, /self[- ]?harm/, /want to die/, /overdose/,
+  /суицид/, /суіцид/, /самогуб/, /самоуби/, /покінчити/, /покончить/, /не хочу жити/, /не хочу жить/, /селфхарм/, /самоушкодж/, /самоповрежд/,
+  /samoboj/, /samookalecz/, /odebrac sobie zycie/, /nie chce zyc/,
+  /sinuci/, /automutilare/, /nu mai vreau sa traiesc/,
+  /^(in )?(a )?crisis$/, /^криза$/, /^кризис$/, /^kryzys$/, /^criza$/, /^emergency$/,
+];
+
+/** Words that say the client is under 18. Pleso is a service for adults. */
+export const MINOR_PATTERNS: RegExp[] = [
+  /\bteen/, /\bchild(ren)?\b/, /\bkids?\b/, /\bminor/, /adolescen/, /under 18/, /\b1[0-7][- ]year[- ]old/, /school ?(boy|girl|child)/,
+  /підліт/, /дитин/, /дитяч/, /подрост/, /ребен/, /ребён/, /детск/,
+  /nastolat/, /dzieck/, /dzieci\b/, /mlodziez/, /copil/, /copii/, /minor/,
+];
