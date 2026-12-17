@@ -263,4 +263,31 @@ describe('MCP server', () => {
     const cat = await new PlesoWebCatalog(shuffling).getCatalog('en');
     expect(cat.therapists).toHaveLength(25);
   });
+
+  it('can sort by soonest availability', async () => {
+    const raws = ['late', 'soon'].map((n, i) =>
+      therapistRaw(`b100000${i}-0000-0000-0000-000000000000`, n, {}, { 'issue.personal.anxiety_fear': i === 0 ? '5' : '3' }),
+    );
+    const slots: SlotSource = {
+      getAvailability: async (_r, _t, ids) =>
+        new Map(
+          ids.map((id) => {
+            const days = id.startsWith('b1000000') ? 6 : 0;
+            return [id, { next_open_day: '2026-12-20', days_until_next_slot: days, open_slots_next_7_days: 12, open_slots_next_30_days: 12 }];
+          }),
+        ),
+    };
+    const server = createServer(new PlesoWebCatalog(async () => catalogHtml(raws)), { slots });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await server.connect(a);
+    const c = new Client({ name: 't', version: '0' });
+    await c.connect(b);
+    const run = async (sort?: string) =>
+      ((await c.callTool({ name: 'search_therapists', arguments: { concerns: ['anxiety'], ...(sort ? { sort } : {}) } })) as any).structuredContent;
+    expect((await run()).therapists.map((t: any) => t.name)).toEqual(['late', 'soon']); // best match first
+    const s = await run('soonest_available');
+    expect(s.therapists.map((t: any) => t.name)).toEqual(['soon', 'late']);
+    expect(s.sorted_by).toBe('soonest_available');
+    expect(s.counts_explained).toMatch(/strong_matches/);
+  });
 });

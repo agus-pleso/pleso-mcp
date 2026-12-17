@@ -173,6 +173,14 @@ describe('rankTherapists', () => {
     const onlyMethod = rankTherapists(cat.therapists, { ...base, concerns: [], methods: ['modality.personal.cbt'] }, now);
     expect(onlyMethod.map((x) => x.therapist.name)).toEqual(['Anna A']);
   });
+  it('does not read "loss of meaning" as grief', () => {
+    const opts = [
+      { code: 'issue.personal.loss_grief', slug: 'loss-grief', label: 'Grief and Loss' },
+      { code: 'issue.personal.life_meaning', slug: 'life-meaning', label: 'Loss and Search for Meaning' },
+    ];
+    expect(resolveTerms(['loss of meaning'], opts).resolved.map((r) => r.code)).toEqual(['issue.personal.life_meaning']);
+    expect(resolveTerms(['loss'], opts).resolved.map((r) => r.code)).toEqual(['issue.personal.loss_grief']);
+  });
   it('lowers every score when part of the request was not recognised', () => {
     const r = rankTherapists(cat.therapists, { ...base, concerns: ['issue.personal.sleep'], unrecognisedShare: 0.5 }, now);
     expect(r[0]!.score).toBe(85);

@@ -232,7 +232,9 @@ export const GROUP_MIN = 2;
 /** How much each published concern level is worth. Pleso ranks a level-5 therapist far above a 3 or 4. */
 const CONCERN_WEIGHT: Record<number, number> = { 5: 1, 4: 0.8, 3: 0.6, 2: 0.2, 1: 0, 0: 0 };
 /** Method / client-group level → multiplier (3 = main, 2 = also uses, below = does not). */
-const SKILL_FACTOR = (level: number) => (level >= 3 ? 1 : level >= 2 ? 0.9 : 0.7);
+// Our own choice (pleso.me's method weights are not public): "also uses" counts clearly less than "main method",
+// but a therapist's fit on the concern still weighs more than how central the method is.
+const SKILL_FACTOR = (level: number) => (level >= 3 ? 1 : level >= 2 ? 0.82 : 0.7);
 const UNRECOGNISED_PENALTY = 0.3;
 
 /**

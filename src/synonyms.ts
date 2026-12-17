@@ -254,7 +254,7 @@ export const SYNONYMS: Record<string, string[]> = {
     'nowotwór', 'onkologia', 'ciężka choroba', 'choroba przewlekła', 'cancer', 'oncologie', 'boală gravă',
   ],
   life_meaning: [
-    'meaning', 'purpose', 'existential', 'meaningless',
+    'meaning', 'purpose', 'existential', 'meaningless', 'loss of meaning', 'lost meaning', 'no meaning', 'lost purpose', 'loss of purpose',
     'сенс життя', 'втрата сенсу', 'смысл жизни', 'потеря смысла', 'sens życia', 'brak sensu', 'sensul vieții',
   ],
   self_reflection: [

@@ -216,6 +216,10 @@ export function createServer(source: CatalogSource, options: ServerOptions = {})
         therapist_age: z.enum(['30-', '30-40', '40+']).optional().describe('Therapist age range preference.'),
         language: z.string().max(30).optional().describe('Language the therapist must speak, e.g. "English", "Ukrainian", "Russian".'),
         limit: z.number().int().min(1).max(10).default(5).describe('How many therapists to return (1–10, default 5).'),
+        sort: z
+          .enum(['best_match', 'soonest_available'])
+          .default('best_match')
+          .describe('best_match (default): strongest fit first. soonest_available: among the matches, whoever has the earliest free slot first; use when the person asks who is free soonest.'),
       },
       annotations: { title: 'Find a Pleso therapist', ...READ_ONLY },
     },
@@ -290,7 +294,8 @@ export function createServer(source: CatalogSource, options: ServerOptions = {})
 
         // Availability for the best candidates only (one request), then order like pleso.me:
         // skill first, sooner availability as a nudge, nobody-free-for-3-weeks last.
-        const candidates = [...full, ...partial].slice(0, Math.max(20, args.limit * 3));
+        const soonest = args.sort === 'soonest_available';
+        const candidates = [...full, ...partial].slice(0, soonest ? 80 : Math.max(20, args.limit * 3));
         let availability = new Map<string, Availability>();
         if (slots && candidates.length) {
           availability = await slots.getAvailability(cat.region, args.therapy_type, candidates.map((r) => r.therapist.id));
@@ -298,13 +303,15 @@ export function createServer(source: CatalogSource, options: ServerOptions = {})
         const order = candidates
           .map((r, index) => {
             const factor = availabilityFactor(availability.get(r.therapist.id));
-            return { r, index, bookable: factor > 0, factor };
+            const days = availability.get(r.therapist.id)?.days_until_next_slot;
+            return { r, index, bookable: factor > 0, factor, days: days ?? Number.MAX_SAFE_INTEGER };
           })
           // Score first, so the list reads top-down; sooner availability breaks ties.
           .sort(
             (a, b) =>
               (a.r.fit === b.r.fit ? 0 : a.r.fit === 'full' ? -1 : 1) ||
               Number(b.bookable) - Number(a.bookable) ||
+              (soonest ? a.days - b.days : 0) ||
               (b.r.score ?? 0) - (a.r.score ?? 0) ||
               b.factor - a.factor ||
               a.index - b.index,
@@ -349,6 +356,9 @@ export function createServer(source: CatalogSource, options: ServerOptions = {})
           time_zone: REGION_MARKET[cat.region].timeZone,
           currency: REGION_MARKET[cat.region].currency,
           therapists_using_requested_methods: usingMethods,
+          sorted_by: soonest && slots ? 'soonest_available' : 'best_match',
+          counts_explained:
+            'total_matching_therapists: therapists who work with everything asked ("full" matches). strong_matches: the part of those for whom every concern asked is main expertise or strong experience. partially_matching_therapists: work with only some of it. The list below is cut to "limit"; raise limit (max 10) or add filters to see others.',
           total_matching_therapists: full.length,
           /** Of the full matches: those for whom every concern asked is main expertise or strong experience. */
           strong_matches: concerns.resolved.length ? full.filter((r) => r.concernLevels.every((c) => c.level >= 4)).length : null,

@@ -103,8 +103,15 @@ what a visitor sees on the site:
   Therapists who cover only some of the concerns are returned after them, marked `partial`.
 - Score: level 5 = 100, 4 = 80, 3 = 60 per concern, averaged; lower when the method/group is weaker or when part of the
   request was not recognised. With no recognised term at all, nobody is returned.
-- Order: full matches first, then score nudged by availability (first free slot within 2 days is ideal, −2% per later
-  day; nothing free within 21 days goes last), as the site does.
+- Order: full matches first, then by score; sooner availability only breaks ties (first free slot within 2 days is
+  ideal, −2% per later day). Therapists with nothing free within 21 days go last, as on the site.
+- `sort: "soonest_available"` lists the matches by earliest free slot instead (for "who is free first?").
+- Risk words (suicide, self-harm, "crisis" on its own; EN/UA/RU/PL/RO, list in `src/synonyms.ts`) are not a search
+  topic: the result leads with a safety instruction and only therapists who say they work with people with suicidal
+  thoughts count as full matches.
+- Pleso is for adults (18+). A search that mentions a child or teenager gets a note saying so.
+- When a requested method is not used by anyone matching the filters, the result says so and gives the regional count.
+- A specific topic wins over a broader one ("gaming addiction" → behavioural addictions only; see `SUPERSEDES`).
 - Profiles show what the site shows: main expertise (5), also works with (4), does not work with (1), main methods (3).
 - Prices are per region and session type, never per therapist. The "from" price is the bundle price.
 - Free slots come from the public `available_slots` endpoint (`src/slots.ts`, cached 10 min, `SLOTS=false` turns it off).
