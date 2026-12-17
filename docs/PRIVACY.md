@@ -1,7 +1,7 @@
 # Privacy
 
 The connector's privacy notice is published at
-https://pleso-mcp--product-team-products.europe-west4.hosted.app/privacy
+https://mcp.pleso.me/privacy
 
 Its source is `privacyPage()` in [`src/pages.ts`](../src/pages.ts). Pleso's main Privacy Policy is at
 https://pleso.me/en/legal/privacy-policy.

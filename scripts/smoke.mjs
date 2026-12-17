@@ -23,7 +23,7 @@ for (const t of ua.therapists) console.log(`  ${t.match_score}  ${t.name} langs=
 const pl = await call('search_therapists', { region: 'pl', concerns: ['depression', 'PTSD'], methods: ['CBT'], therapist_gender: 'female', limit: 2 });
 console.log(' interpreted:', JSON.stringify(pl.interpreted_as), '| total:', pl.total_matching_therapists);
 const p = await call('get_therapist_profile', { region: 'en', therapist_id: s.therapists[0].id });
-console.log(' profile:', p.name, '| edu:', p.education.length, '| specialties:', p.specialties.slice(0, 3).map((x) => x.name).join(', '), '| methods:', p.methods.slice(0, 3).join(', '));
+console.log(' profile:', p.name, '| edu:', p.education.length, '| main expertise:', p.main_expertise.slice(0, 3).join(', '), '| main methods:', p.main_methods.join(', '), '| availability:', p.availability?.individual?.summary);
 const lc = await call('list_concerns', { region: 'ro' });
 console.log(' ro concerns:', lc.concerns.length, 'methods:', lc.methods.length, 'groups:', lc.client_groups.length, 'sample:', lc.concerns.slice(0, 2));
 const info = await call('get_pleso_info', {});

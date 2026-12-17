@@ -4,9 +4,9 @@ Researched 2026-11-11 from official docs. These programs change often, so re-che
 
 ## 0. Prerequisites (shared by every listing)
 
-- [x] Deploy. Done 2026-11-11: `https://pleso-mcp--product-team-products.europe-west4.hosted.app/mcp` (Firebase App Hosting).
-- [x] No custom domain (decided 2026-11-12). Every listing uses the Firebase URL above.
-- [x] Pages are live (2026-11-12) at `https://pleso-mcp--product-team-products.europe-west4.hosted.app` + `/docs`, `/privacy` and `/logo.png`. Source: `src/pages.ts`.
+- [x] Deploy. Done 2026-11-11: `https://mcp.pleso.me/mcp` (Firebase App Hosting).
+- [x] Custom domain `mcp.pleso.me` added 2026-12-17 (replaces the 2026-11-12 "no custom domain" decision). The original URL `https://pleso-mcp--product-team-products.europe-west4.hosted.app` stays live for connectors installed earlier.
+- [x] Pages are live (2026-11-12) at `https://mcp.pleso.me` + `/docs`, `/privacy` and `/logo.png`. Source: `src/pages.ts`.
 - [ ] Legal review of `/privacy` (text in `src/pages.ts`).
 - [x] Terms: https://pleso.me/en/legal/terms-and-conditions-2026-06-16 · Main Privacy Policy: https://pleso.me/en/legal/privacy-policy · Support: hello@pleso.me · DPO: iod@pleso.me
 - [x] Square logo: `onboarding-video/public/pleso-logo.png` (1000×1000).
@@ -33,7 +33,7 @@ Researched 2026-11-11 from official docs. These programs change often, so re-che
 - **Steps:**
   1. Submit from Pleso's business-verified OpenAI organization. Business verification is already done; the account details are in Linear RND-101.
   2. Verify the domain. Put the token in `OPENAI_APPS_CHALLENGE` in `apphosting.yaml` and redeploy; the server already serves it at `/.well-known/openai-apps-challenge`. Risk: OpenAI hasn't confirmed it accepts a `hosted.app` domain. If it refuses, the fallback is a custom domain.
-  3. Connect `https://pleso-mcp--product-team-products.europe-west4.hosted.app/mcp` with no auth. The tools are scanned automatically.
+  3. Connect `https://mcp.pleso.me/mcp` with no auth. The tools are scanned automatically.
   4. Add the 5 positive and 3 negative test cases below, the demo video URL and release notes.
   5. Submit. After approval you must click **Publish** yourself.
 - **Watch-outs:**

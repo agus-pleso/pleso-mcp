@@ -1,8 +1,9 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { PlesoWebCatalog, type Region } from '../src/catalog.js';
+import { PlesoWebCatalog, type Region, utmSourceFromUserAgent } from '../src/catalog.js';
 import { createServer } from '../src/server.js';
+import { type Availability, type SlotSource, availabilityFactor, summarise } from '../src/slots.js';
 import { catalogHtml, therapistRaw } from './fixture.js';
 
 // 25 therapists across 2 pages to exercise pagination.
@@ -54,7 +55,11 @@ describe('MCP server', () => {
     const r = await call('search_therapists', { region: 'en' as Region, concerns: ['anxiety', 'insomnia'], limit: 3 });
     expect(r.isError).toBeFalsy();
     const s = r.structuredContent;
-    expect(s.total_matching_therapists).toBe(25);
+    // Only therapists at level 3+ on both concerns are full matches (5 of 25); the rest cover one of the two.
+    expect(s.total_matching_therapists).toBe(5);
+    expect(s.partially_matching_therapists).toBe(20);
+    expect(s.therapists_in_region).toBe(25);
+    expect(s.therapists.every((t: any) => t.match === 'full' && t.not_covered.length === 0)).toBe(true);
     expect(s.interpreted_as.concerns.map((c: any) => c.code)).toEqual(['issue.personal.anxiety_fear', 'issue.personal.sleep']);
     expect(s.therapists).toHaveLength(3);
     expect(s.therapists[0].profile_url).toMatch(/^https:\/\/pleso\.me\/en\/therapists\?psychologist_id=.+utm_source=ai_assistant/);
@@ -90,6 +95,16 @@ describe('MCP server', () => {
     expect(pl.structuredContent.crisis_lines.map((l: any) => l.contact)).toContain('800 70 2222');
     const unknown = await call('get_crisis_resources', { country: 'Atlantis' });
     expect(unknown.structuredContent.crisis_lines[0].url).toBe('https://findahelpline.com');
+    // A known country never gets the generic "112 · 911" line.
+    const md = await call('get_crisis_resources', { country: 'Moldova' });
+    expect(md.structuredContent.country).toBe('Moldova');
+    expect(md.structuredContent.emergency_number).toBe('112');
+    expect(md.structuredContent.crisis_lines.length).toBeGreaterThan(1);
+    const bg = await call('get_crisis_resources', { country: 'BG' });
+    expect(bg.structuredContent.emergency_number).toBe('112');
+    // The paused Lifeline Ukraine number must not come back.
+    const ua = await call('get_crisis_resources', { country: 'UA' });
+    expect(JSON.stringify(ua.structuredContent)).not.toContain('7333');
   });
 
   it('recovers every therapist when the site shuffles page order', async () => {
@@ -113,5 +128,86 @@ describe('MCP server', () => {
     const r = (await c.callTool({ name: 'search_therapists', arguments: { region: 'pl', concerns: ['stress'] } })) as any;
     expect(r.isError).toBe(true);
     expect(r.content[0].text).toContain('https://pleso.me/pl/therapists/all');
+  });
+
+  it('returns nobody when no term is recognised, and flags partly recognised requests', async () => {
+    const none = await call('search_therapists', { concerns: ['xylophone'] });
+    expect(none.structuredContent.therapists).toEqual([]);
+    expect(none.structuredContent.unrecognised_terms).toEqual(['xylophone']);
+    expect(none.structuredContent.notes.join(' ')).toMatch(/list_concerns/);
+    const part = await call('search_therapists', { concerns: ['xylophone', 'anxiety'], limit: 1 });
+    expect(part.structuredContent.unrecognised_terms).toEqual(['xylophone']);
+    expect(part.structuredContent.therapists[0].match_score).toBeLessThan(100);
+  });
+
+  it('shows a profile the way pleso.me does: main expertise, not every skill', async () => {
+    const raw = therapistRaw('e0000000-0000-0000-0000-000000000001', 'Eve E', {}, {
+      'issue.personal.anxiety_fear': '5',
+      'issue.personal.sleep': '4',
+      'issue.personal.divorce': '3',
+      'issue.personal.loss_grief': '1',
+      'modality.personal.cbt': '3',
+      'modality.personal.emdr': '2',
+      'modality.personal.gestalt_therapy': '1',
+      'group.personal.lgbt': '3',
+      'group.personal.veterans': '1',
+    });
+    const server = createServer(new PlesoWebCatalog(async () => catalogHtml([raw])));
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await server.connect(a);
+    const c = new Client({ name: 't', version: '0' });
+    await c.connect(b);
+    const p = ((await c.callTool({ name: 'get_therapist_profile', arguments: { therapist_id: raw.worker_id } })) as any).structuredContent;
+    expect(p.main_expertise).toEqual(['Anxiety and Fear']);
+    expect(p.also_works_with).toEqual(['Sleep Problems and Insomnia']);
+    expect(p.can_also_take).toEqual(['Breakup and Divorce']);
+    expect(p.does_not_work_with).toEqual(['Grief and Loss']);
+    expect(p.main_methods).toEqual(['Cognitive Behavioural Therapy (CBT)']);
+    expect(p.also_uses_methods).toEqual(['EMDR']);
+    expect(p.experienced_with_client_groups).toEqual(['LGBTQ+ People']);
+    expect(p.price[0].price_explained).toMatch(/Same price for every therapist/);
+  });
+
+  it('puts therapists with no free slots last and reports availability', async () => {
+    const avail = (days: number | null, week: number): Availability => ({
+      next_open_day: days === null ? null : '2026-12-20',
+      days_until_next_slot: days,
+      open_slots_next_7_days: week,
+      open_slots_next_30_days: week,
+    });
+    // Both are full matches with the same score; "busy" would come first by catalog order.
+    const raws = ['busy', 'free'].map((n, i) =>
+      therapistRaw(`f000000${i}-0000-0000-0000-000000000000`, n, {}, { 'issue.personal.anxiety_fear': '5' }),
+    );
+    const slots: SlotSource = {
+      getAvailability: async (_r, _t, ids) =>
+        new Map(ids.map((id) => [id, id.startsWith('f0000000') ? avail(null, 0) : avail(1, 12)])),
+    };
+    const server = createServer(new PlesoWebCatalog(async () => catalogHtml(raws)), { slots, utmSource: 'claude' });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await server.connect(a);
+    const c = new Client({ name: 't', version: '0' });
+    await c.connect(b);
+    const s = ((await c.callTool({ name: 'search_therapists', arguments: { concerns: ['anxiety'] } })) as any).structuredContent;
+    expect(s.therapists.map((t: any) => t.name)).toEqual(['free', 'busy']);
+    expect(s.therapists[0].availability.summary).toBe('Next open slot tomorrow.');
+    expect(s.therapists[1].availability.summary).toBe('No open slots in the next month.');
+    expect(s.therapists[0].profile_url).toContain('utm_source=claude');
+  });
+
+  it('summarises slots and weighs availability like the pleso.me catalog', () => {
+    const a = summarise(['2026-12-18T09:00:00.000Z', '2026-12-19T10:00:00.000Z', '2026-12-30T10:00:00.000Z'], '2026-12-18T12:00:00.000Z');
+    expect(a).toEqual({ next_open_day: '2026-12-19', days_until_next_slot: 1, open_slots_next_7_days: 1, open_slots_next_30_days: 2 });
+    expect(availabilityFactor(undefined)).toBe(1);
+    expect(availabilityFactor({ ...a, days_until_next_slot: null, next_open_day: null })).toBe(0);
+    expect(availabilityFactor({ ...a, open_slots_next_7_days: 10 })).toBe(1);
+    expect(availabilityFactor({ ...a, days_until_next_slot: 12, open_slots_next_7_days: 10 })).toBeCloseTo(0.8);
+  });
+
+  it('names the calling assistant in link tags from a fixed list only', () => {
+    expect(utmSourceFromUserAgent('Claude-User/1.0')).toBe('claude');
+    expect(utmSourceFromUserAgent('openai-mcp/1.0.0')).toBe('chatgpt');
+    expect(utmSourceFromUserAgent('curl/8.0 <script>')).toBe('ai_assistant');
+    expect(utmSourceFromUserAgent(undefined)).toBe('ai_assistant');
   });
 });

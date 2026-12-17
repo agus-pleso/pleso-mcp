@@ -79,25 +79,70 @@ describe('resolveTerms', () => {
   });
 });
 
+describe('resolveTerms in other languages', () => {
+  const ua = [
+    { code: 'issue.personal.loss_grief', slug: 'loss-grief', label: 'Grief and Loss', local_label: 'Робота з втратою та горюванням' },
+    { code: 'issue.personal.motivation', slug: 'motivation', label: 'Loss of Motivation', local_label: 'Втрата мотивації' },
+    { code: 'issue.personal.anxiety_fear', slug: 'anxiety-fear', label: 'Anxiety and Fear', local_label: 'Тривога та страх' },
+    { code: 'issue.personal.relationships_partner', slug: 'relationships-partner', label: 'Romantic Relationships', local_label: 'Стосунки з партнером' },
+    { code: 'issue.personal.depression', slug: 'depression', label: 'Depression', local_label: 'Депресія' },
+  ];
+  const codes = (terms: string[]) => resolveTerms(terms, ua).resolved.map((r) => r.code);
+  it('understands everyday Ukrainian, Polish and Romanian words', () => {
+    expect(codes(['тривога'])).toEqual(['issue.personal.anxiety_fear']);
+    expect(codes(['стосунки'])).toEqual(['issue.personal.relationships_partner']);
+    expect(codes(['lęk'])).toEqual(['issue.personal.anxiety_fear']);
+    expect(codes(['zaloba'])).toEqual(['issue.personal.loss_grief']); // typed without Polish letters
+    expect(codes(['doliu'])).toEqual(['issue.personal.loss_grief']);
+    expect(codes(['депресія'])).toEqual(['issue.personal.depression']);
+  });
+  it('maps "втрата" to grief, not to "loss of motivation"', () => {
+    expect(codes(['втрата'])).toEqual(['issue.personal.loss_grief']);
+  });
+  it('matches the local label and returns it', () => {
+    const r = resolveTerms(['Втрата мотивації'], ua).resolved[0]!;
+    expect(r.code).toBe('issue.personal.motivation');
+    expect(r.local_label).toBe('Втрата мотивації');
+  });
+  it('understands imposter syndrome', () => {
+    const en = [{ code: 'issue.personal.self_esteem', slug: 'self-esteem', label: 'Low Self-Esteem' }];
+    expect(resolveTerms(['imposter syndrome'], en).resolved[0]?.code).toBe('issue.personal.self_esteem');
+  });
+});
+
 describe('rankTherapists', () => {
   const base = { therapyType: 'individual' as const, methods: [] as string[], clientGroups: [] as string[] };
-  it('ranks by concern strength and penalises weak coverage', () => {
+  it('only counts therapists who work with the concern (level 3+), like pleso.me', () => {
     const r = rankTherapists(cat.therapists, { ...base, concerns: ['issue.personal.anxiety_fear', 'issue.personal.mood_disorders'] }, now);
-    expect(r.map((x) => x.therapist.name)).toEqual(['Bob B', 'Anna A', 'Cara C']);
+    // Cara does not work with either (level 1 / not listed) and is left out; Anna covers only one.
+    expect(r.map((x) => [x.therapist.name, x.fit])).toEqual([['Bob B', 'full'], ['Anna A', 'partial']]);
     expect(r[0]!.score).toBe(80);
+    expect(r[1]!.score).toBe(60);
   });
-  it('applies hard filters', () => {
-    const names = (c: Partial<typeof base> & Record<string, unknown>) =>
-      rankTherapists(cat.therapists, { ...base, concerns: [], ...c } as never, now).map((x) => x.therapist.name);
+  it('ranks main expertise above weaker levels', () => {
+    const r = rankTherapists(cat.therapists, { ...base, concerns: ['issue.personal.sleep'] }, now);
+    expect(r.map((x) => [x.therapist.name, x.score])).toEqual([['Anna A', 100], ['Bob B', 80]]);
+  });
+  it('applies hard filters and gives no score when nothing is asked', () => {
+    const run = (c: Record<string, unknown>) => rankTherapists(cat.therapists, { ...base, concerns: [], ...c } as never, now);
+    const names = (c: Record<string, unknown>) => run(c).map((x) => x.therapist.name);
     expect(names({ gender: 'male' })).toEqual(['Bob B']);
     expect(names({ ageRange: '30-' })).toEqual(['Cara C']);
-    expect(names({ therapyType: 'couple' } as never)).toEqual(['Cara C']);
+    expect(names({ therapyType: 'couple' })).toEqual(['Cara C']);
     expect(names({ language: 'language.ukrainian' })).toEqual(['Cara C']);
+    expect(run({})[0]!.score).toBeNull();
   });
-  it('gives a bonus for preferred methods without excluding others', () => {
+  it('treats a preferred method as a real requirement for a full match', () => {
     const r = rankTherapists(cat.therapists, { ...base, concerns: ['issue.personal.sleep'], methods: ['modality.personal.cbt'] }, now);
     expect(r[0]!.therapist.name).toBe('Anna A');
     expect(r[0]!.matchedMethods).toEqual(['modality.personal.cbt']);
-    expect(r).toHaveLength(3);
+    expect(r.map((x) => x.fit)).toEqual(['full', 'partial']);
+    // A method-only search returns only therapists who use the method.
+    const onlyMethod = rankTherapists(cat.therapists, { ...base, concerns: [], methods: ['modality.personal.cbt'] }, now);
+    expect(onlyMethod.map((x) => x.therapist.name)).toEqual(['Anna A']);
+  });
+  it('lowers every score when part of the request was not recognised', () => {
+    const r = rankTherapists(cat.therapists, { ...base, concerns: ['issue.personal.sleep'], unrecognisedShare: 0.5 }, now);
+    expect(r[0]!.score).toBe(85);
   });
 });

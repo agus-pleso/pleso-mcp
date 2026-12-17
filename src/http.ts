@@ -12,14 +12,16 @@
  */
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import { PlesoWebCatalog } from './catalog.js';
+import { PlesoWebCatalog, utmSourceFromUserAgent } from './catalog.js';
 import { PUBLIC_URL, type Page, getPage } from './pages.js';
 import { SERVER_NAME, SERVER_VERSION, createServer } from './server.js';
+import { PlesoSlots } from './slots.js';
 
 const PORT = Number(process.env.PORT ?? 8080);
 const MAX_BODY = 256 * 1024;
 const WARM_UP_MAX_MS = Number(process.env.WARM_UP_MAX_SECONDS ?? 90) * 1000;
 const catalog = new PlesoWebCatalog();
+const slots = process.env.SLOTS === 'false' ? undefined : new PlesoSlots();
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -57,7 +59,7 @@ async function handleMcp(req: IncomingMessage, res: ServerResponse) {
     return;
   }
   const body = await readJson(req);
-  const server = createServer(catalog);
+  const server = createServer(catalog, { slots, utmSource: utmSourceFromUserAgent(req.headers['user-agent']) });
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   res.on('close', () => {
     void transport.close();

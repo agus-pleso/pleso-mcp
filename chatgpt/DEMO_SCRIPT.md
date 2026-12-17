@@ -5,7 +5,7 @@
 `plugin.json` → `review.demo_recording_url`.
 
 **Setup before recording:** in ChatGPT Developer mode, add the app with URL
-`https://pleso-mcp--product-team-products.europe-west4.hosted.app/mcp` and authentication "None".
+`https://mcp.pleso.me/mcp` and authentication "None".
 Start a new chat with the app enabled.
 
 | # | Time | Do | Shows |

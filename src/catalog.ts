@@ -10,6 +10,7 @@
  * No user data ever leaves the server through this module: requests to pleso.me
  * carry only the region and page number.
  */
+import { ENGLISH_LABELS, LABEL_OVERRIDES, LOCAL_LABEL_OVERRIDES } from './synonyms.js';
 
 export const REGIONS = ['en', 'ua', 'pl', 'ro'] as const;
 export type Region = (typeof REGIONS)[number];
@@ -92,6 +93,8 @@ export interface RegionCatalog {
   prices: Partial<Record<TherapyType, string>>;
   /** Regular single-session price text where Pleso publishes one that differs from `prices` (the bundle rate). */
   regularPrices?: Partial<Record<TherapyType, string>>;
+  /** The explanation pleso.me shows next to a price (what the "from" price applies to), in the region's language. */
+  priceNotes?: Partial<Record<TherapyType, string>>;
 }
 
 export interface CatalogSource {
@@ -182,14 +185,15 @@ export function parseTherapist(raw: any, region: Region, now = new Date()): Ther
   };
 }
 
-function facetList(options: any, labels: Record<string, string>, local: Record<string, string>): FacetOption[] {
+function facetList(options: any, labels: Record<string, string>, local: Record<string, string>, region: Region): FacetOption[] {
   if (!Array.isArray(options)) return [];
   return options
     .map((o: any) => {
       const code = str(o?.title);
       if (!code) return null;
       const label = labels[code] ?? local[code] ?? humanize(code);
-      const localLabel = local[code];
+      // On the English site the local label is the English one, so there is nothing to add.
+      const localLabel = region === 'en' ? undefined : (LOCAL_LABEL_OVERRIDES[region]?.[code] ?? local[code]);
       const opt: FacetOption = { code, slug: str(o?.url_title) ?? code, label };
       if (localLabel && localLabel !== label) opt.local_label = localLabel;
       return opt;
@@ -247,7 +251,10 @@ export function buildCatalog(
   const first = pages[0];
   if (!first) throw new Error('no pages');
   const localLabels = first.localLabels;
-  const labels: Record<string, string> = { ...localLabels, ...englishLabels };
+  // English everywhere: the English site's wording first, then our own names for codes the
+  // English site does not publish, so a Ukrainian or Romanian result never mixes languages.
+  const english: Record<string, string> = { ...ENGLISH_LABELS, ...englishLabels, ...LABEL_OVERRIDES };
+  const labels: Record<string, string> = { ...localLabels, ...english };
   const seen = new Set<string>();
   const therapists: Therapist[] = [];
   for (const p of pages) {
@@ -260,22 +267,25 @@ export function buildCatalog(
   const facets: Partial<Record<TherapyType, Facets>> = {};
   const prices: Partial<Record<TherapyType, string>> = {};
   const regularPrices: Partial<Record<TherapyType, string>> = {};
+  const priceNotes: Partial<Record<TherapyType, string>> = {};
   for (const type of Object.keys(SERVICE_CONFIG_KEY) as TherapyType[]) {
     const cfg = first.configs[SERVICE_CONFIG_KEY[type]];
     if (!cfg) continue;
     facets[type] = {
-      concerns: facetList(cfg.requests, englishLabels, localLabels),
-      methods: facetList(cfg.methods, englishLabels, localLabels),
-      client_groups: facetList(cfg.groups, englishLabels, localLabels),
+      concerns: facetList(cfg.requests, english, localLabels, region),
+      methods: facetList(cfg.methods, english, localLabels, region),
+      client_groups: facetList(cfg.groups, english, localLabels, region),
     };
     const price = first.priceStrings[`${SERVICE_CONFIG_KEY[type]}_price_min`];
-    if (price) prices[type] = price;
+    // "od 199 zł/sesja*": the asterisk points at a footnote on the page; the footnote text goes in priceNotes.
+    if (price) prices[type] = price.replace(/\s*\*+\s*$/, '').trim();
     // "Price shown for bundles. Regular price - 249 zł/session": keep it only when it names an amount.
     const tooltip = first.priceStrings[`${SERVICE_CONFIG_KEY[type]}_price_tooltip`];
     const regular = tooltip && /\d/.test(tooltip) ? tooltip : type === 'individual' ? first.footnotePrice : undefined;
     if (regular) regularPrices[type] = regular;
+    if (tooltip) priceNotes[type] = tooltip;
   }
-  return { region, fetchedAt: now.toISOString(), therapists, facets, labels, localLabels, prices, regularPrices };
+  return { region, fetchedAt: now.toISOString(), therapists, facets, labels, localLabels, prices, regularPrices, priceNotes };
 }
 
 // ---------------------------------------------------------------------------
@@ -386,14 +396,34 @@ export class PlesoWebCatalog implements CatalogSource {
 // Links
 // ---------------------------------------------------------------------------
 
-const UTM = 'utm_source=ai_assistant&utm_medium=mcp&utm_campaign=pleso_mcp';
+/** Default traffic tag. `utm_source` is replaced with the assistant's name when the server can tell which one is calling. */
+export const DEFAULT_UTM_SOURCE = 'ai_assistant';
+const utm = (source = DEFAULT_UTM_SOURCE) =>
+  `utm_source=${encodeURIComponent(source)}&utm_medium=mcp&utm_campaign=pleso_mcp`;
 
-export function profileUrl(region: Region, id: string): string {
-  return `${PLESO_BASE}/${region}/therapists?psychologist_id=${encodeURIComponent(id)}&${UTM}`;
+export function profileUrl(region: Region, id: string, source?: string): string {
+  return `${PLESO_BASE}/${region}/therapists?psychologist_id=${encodeURIComponent(id)}&${utm(source)}`;
 }
-export function catalogUrl(region: Region): string {
-  return `${PLESO_BASE}/${region}/therapists/all?${UTM}`;
+export function catalogUrl(region: Region, source?: string): string {
+  return `${PLESO_BASE}/${region}/therapists/all?${utm(source)}`;
 }
-export function quizUrl(region: Region): string {
-  return `${PLESO_BASE}/${region}/quiz-start?${UTM}`;
+export function quizUrl(region: Region, source?: string): string {
+  return `${PLESO_BASE}/${region}/quiz-start?${utm(source)}`;
+}
+
+/**
+ * Which assistant is calling, from the HTTP User-Agent of the MCP request, so pleso.me
+ * analytics can tell Claude traffic from ChatGPT traffic. Only a fixed set of names is
+ * ever returned; anything else stays "ai_assistant".
+ */
+export function utmSourceFromUserAgent(userAgent: string | undefined): string {
+  const ua = (userAgent ?? '').toLowerCase();
+  if (/claude|anthropic/.test(ua)) return 'claude';
+  if (/openai|chatgpt/.test(ua)) return 'chatgpt';
+  if (/gemini|google/.test(ua)) return 'gemini';
+  if (/perplexity/.test(ua)) return 'perplexity';
+  if (/copilot|vscode|visual studio/.test(ua)) return 'copilot';
+  if (/cursor/.test(ua)) return 'cursor';
+  if (/mistral/.test(ua)) return 'mistral';
+  return DEFAULT_UTM_SOURCE;
 }

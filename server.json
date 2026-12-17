@@ -3,12 +3,12 @@
   "name": "io.github.agus-pleso/pleso-mcp",
   "title": "Pleso Therapy",
   "description": "Find an online therapist on Pleso that fits your concerns, language and preferences.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "websiteUrl": "https://pleso.me",
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://pleso-mcp--product-team-products.europe-west4.hosted.app/mcp"
+      "url": "https://mcp.pleso.me/mcp"
     }
   ],
   "repository": {

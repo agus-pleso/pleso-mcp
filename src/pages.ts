@@ -9,13 +9,13 @@ import { fileURLToPath } from 'node:url';
 import { SERVER_VERSION } from './server.js';
 
 export const PUBLIC_URL =
-  process.env.PUBLIC_URL ?? 'https://pleso-mcp--product-team-products.europe-west4.hosted.app';
+  process.env.PUBLIC_URL ?? 'https://mcp.pleso.me';
 const MCP_URL = `${PUBLIC_URL}/mcp`;
 const MAIN_PRIVACY = 'https://pleso.me/en/legal/privacy-policy';
 const TERMS = 'https://pleso.me/en/legal/terms-and-conditions-2026-06-16';
 const SUPPORT = 'hello@pleso.me';
 const DPO = 'iod@pleso.me';
-const UPDATED = '12 November 2026';
+const UPDATED = '17 December 2026';
 
 export interface Page {
   status: number;
@@ -113,16 +113,16 @@ function docsPage(): string {
 <h2>Tools</h2>
 <table>
 <tr><th>Tool</th><th>What it does</th></tr>
-<tr><td><code>search_therapists</code></td><td>Ranks therapists for up to 5 concerns. Filters for language, therapy type, therapist gender and age, methods and client groups. Returns a match score, the reasons for the match, a short bio and a profile link.</td></tr>
-<tr><td><code>get_therapist_profile</code></td><td>Full public profile: approach, education, specialties, methods, languages, intro video, price.</td></tr>
+<tr><td><code>search_therapists</code></td><td>Ranks therapists for up to 5 concerns. Filters for language, therapy type, therapist gender and age, methods and client groups. Returns a match score, the reasons for the match, the next free day, a short bio and a profile link.</td></tr>
+<tr><td><code>get_therapist_profile</code></td><td>Full public profile: approach, education, main expertise, what they do not work with, main methods, languages, next free day, intro video, price.</td></tr>
 <tr><td><code>list_concerns</code></td><td>The concerns, methods and client groups you can search by in each language.</td></tr>
 <tr><td><code>get_pleso_info</code></td><td>How Pleso works, current starting prices, and links to the directory and the matching quiz.</td></tr>
-<tr><td><code>get_crisis_resources</code></td><td>Emergency numbers and free crisis lines by country.</td></tr>
+<tr><td><code>get_crisis_resources</code></td><td>Emergency numbers and crisis lines for about 30 countries, and an international directory for the rest.</td></tr>
 </table>
 <p>All tools are read-only. They can't book, pay or change anything, and they need no Pleso account.</p>
 
 <h2>How matching works</h2>
-<p>Each Pleso therapist publishes how much experience they have with each concern, on a scale from 1 to 5. The match score is the average of those levels for the concerns you ask about. A therapist loses points for any concern they work with only a little, and gets a small bonus for preferred methods or client groups. There is no paid placement.</p>
+<p>Matching follows the same rules as the therapist catalog on pleso.me. Each therapist states how much they work with each concern, on a scale from 1 to 5, where 1 means they do not work with it. A therapist is shown for a concern only from level 3, and therapists whose main expertise it is (level 5) come first. If you ask for a method or a client group, therapists who work that way come first. Therapists with no free slots in the next three weeks go last. There is no paid placement.</p>
 
 <h2>Privacy</h2>
 <p>The connector receives only search filters, such as language and short concern keywords. It stores none of them, creates no account and sets no cookies. Details are in the <a href="/privacy">connector privacy notice</a>.</p>
@@ -167,7 +167,7 @@ function privacyPage(): string {
 <p>Your conversation is processed by your AI provider (such as Anthropic, OpenAI, Google or Perplexity) under its own privacy policy. Pleso does not receive your conversation, only the search filters described above.</p>
 
 <h2>Booking on pleso.me</h2>
-<p>Therapist links open pleso.me. They include the tags <code>utm_source=ai_assistant&amp;utm_medium=mcp</code> so we can count visits that come from AI assistants. The tags contain no personal data. If you sign up or book, the <a href="${MAIN_PRIVACY}">Pleso Privacy Policy</a> and <a href="${TERMS}">Terms</a> apply.</p>
+<p>Therapist links open pleso.me. They include the tags <code>utm_medium=mcp</code> and <code>utm_source</code> with the name of the assistant product the link came from (for example <code>claude</code> or <code>chatgpt</code>; <code>ai_assistant</code> when we cannot tell), so we can count visits that come from AI assistants. We take that name from the technical User-Agent header the assistant sends. The tags contain no personal data. If you sign up or book, the <a href="${MAIN_PRIVACY}">Pleso Privacy Policy</a> and <a href="${TERMS}">Terms</a> apply.</p>
 
 <h2>Health and safety</h2>
 <p>The Connector does not diagnose and is not medical advice. It is not an emergency service. If you are in danger, contact your local emergency number or a crisis line.</p>

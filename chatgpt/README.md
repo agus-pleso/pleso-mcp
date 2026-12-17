@@ -22,7 +22,7 @@ Build the ZIP with `python -I scripts/build-chatgpt-zip.py`. It writes `dist/ple
      value: "<token>"
    ```
    Then run `firebase deploy --only apphosting:pleso-mcp`. Check that
-   `https://pleso-mcp--product-team-products.europe-west4.hosted.app/.well-known/openai-apps-challenge` returns only
+   `https://mcp.pleso.me/.well-known/openai-apps-challenge` returns only
    the token, then click Verify.
 5. **Let the connection and tool scan finish**, and resolve any "Complete MCP setup" findings.
 6. **Run each positive test case once in ChatGPT** before submitting, as OpenAI asks. Then submit. After approval,

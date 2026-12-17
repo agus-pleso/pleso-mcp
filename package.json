@@ -1,6 +1,6 @@
 {
   "name": "@pleso/mcp-server",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Pleso Therapy MCP server: helps people find an online therapist that fits their concerns. Works with Claude, ChatGPT, Gemini, Perplexity and any MCP client.",
   "main": "dist/http.js",
   "scripts": {
@@ -50,7 +50,7 @@
   "engines": {
     "node": ">=20"
   },
-  "homepage": "https://pleso-mcp--product-team-products.europe-west4.hosted.app/docs",
+  "homepage": "https://mcp.pleso.me/docs",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/agus-pleso/pleso-mcp.git"

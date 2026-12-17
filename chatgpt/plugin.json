@@ -1,14 +1,14 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "pleso-therapy",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Find an online therapist on Pleso who fits your concerns, language and preferences.",
   "author": {
     "name": "Pleso Therapy sp. z o.o.",
     "email": "hello@pleso.me",
     "url": "https://pleso.me"
   },
-  "homepage": "https://pleso-mcp--product-team-products.europe-west4.hosted.app/docs",
+  "homepage": "https://mcp.pleso.me/docs",
   "repository": "https://github.com/agus-pleso/pleso-mcp",
   "license": "MIT",
   "keywords": ["therapy", "therapist", "mental health", "counselling", "psychotherapy"],
@@ -28,8 +28,8 @@
           "Provide emergency numbers and crisis lines by country"
         ],
         "websiteURL": "https://pleso.me",
-        "supportURL": "https://pleso-mcp--product-team-products.europe-west4.hosted.app/docs",
-        "privacyPolicyURL": "https://pleso-mcp--product-team-products.europe-west4.hosted.app/privacy",
+        "supportURL": "https://mcp.pleso.me/docs",
+        "privacyPolicyURL": "https://mcp.pleso.me/privacy",
         "termsOfServiceURL": "https://pleso.me/en/legal/terms-and-conditions-2026-06-16",
         "defaultPrompt": [
           "I've been anxious and can't sleep. Find me a therapist on Pleso.",

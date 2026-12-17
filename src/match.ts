@@ -5,97 +5,9 @@
  */
 import type { FacetOption, RegionCatalog, Therapist, TherapyType } from './catalog.js';
 
-/** Extra plain-language phrases per code suffix (English). Labels/slugs are matched too. */
-export const SYNONYMS: Record<string, string[]> = {
-  // individual concerns
-  anxiety_fear: ['anxiety', 'anxious', 'worry', 'worries', 'worrying', 'fear', 'nervous', 'overthinking'],
-  mood_disorders: ['depression', 'depressed', 'bipolar', 'low mood', 'sadness', 'seasonal affective', 'sad'],
-  stress_related_disorders: ['ptsd', 'post-traumatic', 'post traumatic', 'acute stress', 'flashbacks', 'cptsd'],
-  traumatic_events: ['trauma', 'childhood trauma', 'past trauma', 'traumatic', 'childhood'],
-  work_life_balance: ['burnout', 'burn out', 'burned out', 'exhaustion', 'exhausted', 'motivation', 'overwork', 'work-life'],
-  stress: ['stress', 'stressed', 'pressure', 'tension'],
-  relationships_partner: ['relationship', 'relationships', 'partner', 'boyfriend', 'girlfriend', 'husband', 'wife', 'marriage', 'romantic'],
-  partner_search: ['dating', 'single', 'finding a partner', 'looking for love'],
-  loss_grief: ['grief', 'grieving', 'bereavement', 'loss', 'death', 'mourning', 'lost someone'],
-  self_esteem: ['self-esteem', 'self esteem', 'confidence', 'self-worth', 'self worth', 'insecurity', 'insecure'],
-  sleep: ['insomnia', 'sleep', 'nightmares', "can't sleep"],
-  addiction: ['alcohol', 'drinking', 'drugs', 'smoking', 'substance', 'addiction', 'addicted'],
-  addiction_gaming: ['gambling', 'gaming', 'porn', 'pornography', 'behavioral addiction', 'behavioural addiction'],
-  addiction_family: ['alcoholic parent', 'addicted partner', 'family addiction'],
-  behavioural_disorders: ['eating disorder', 'anorexia', 'bulimia', 'binge eating', 'self-harm', 'self harm', 'tourette'],
-  neurodiversity: ['autism', 'autistic', 'asd', 'asperger', 'neurodivergent'],
-  adhd: ['adhd', 'attention deficit', 'hyperactivity'],
-  divorce: ['breakup', 'break-up', 'break up', 'divorce', 'separation', 'separated'],
-  emigration: ['immigration', 'emigration', 'moving abroad', 'expat', 'migrant'],
-  adaptation: ['adapting', 'adjusting', 'new country', 'relocation', 'relocating', 'life change'],
-  loneliness: ['lonely', 'loneliness', 'isolation', 'isolated', 'no friends'],
-  anger: ['anger', 'angry', 'rage', 'irritability', 'temper'],
-  panic_attacks: ['panic', 'panic attack', 'panic attacks'],
-  phobias: ['phobia', 'phobias', 'fear of flying', 'social phobia'],
-  obsessive_compulsive_disorder: ['ocd', 'obsessive', 'compulsive', 'intrusive thoughts'],
-  procrastination: ['procrastination', 'procrastinate', 'putting things off'],
-  perfectionism: ['perfectionism', 'perfectionist'],
-  guilt_shame: ['guilt', 'shame', 'ashamed', 'guilty'],
-  codependency: ['codependency', 'codependent', 'co-dependency'],
-  personal_boundaries: ['boundaries', 'people pleasing', 'people-pleasing', "can't say no"],
-  communication: ['conflict', 'arguments', 'communication'],
-  parenting_pregnancy: ['pregnancy', 'pregnant', 'postpartum', 'postnatal', 'parenting', 'new parent', 'baby', 'motherhood', 'fatherhood'],
-  child_loss: ['miscarriage', 'abortion', 'stillbirth', 'child loss', 'lost a child'],
-  involuntary_childlessness: ['infertility', 'ivf', 'childlessness', "can't have children"],
-  intimate_life: ['sex', 'sexual', 'intimacy', 'libido'],
-  gender_identity: ['transgender', 'trans', 'non-binary', 'nonbinary', 'gender identity', 'gender dysphoria'],
-  career_development_management: ['career', 'work problems', 'job', 'leadership'],
-  dismissal_and_job_search: ['job loss', 'lost my job', 'fired', 'laid off', 'layoff', 'unemployed', 'unemployment', 'job search'],
-  finances: ['money', 'debt', 'financial', 'finances'],
-  psychosomatics: ['psychosomatic', 'somatic', 'chronic pain', 'body symptoms'],
-  serious_diseases: ['cancer', 'oncology', 'chronic illness', 'serious illness', 'diagnosis'],
-  life_meaning: ['meaning', 'purpose', 'existential', 'meaningless'],
-  self_reflection: ['personal growth', 'self-development', 'self development', 'self-discovery', 'self discovery', 'self-awareness'],
-  apathy: ['apathy', 'no energy', 'unmotivated', 'numb', 'emptiness'],
-  emotional_confusion: ['overwhelmed', 'emotional turmoil', 'confused', 'mixed feelings'],
-  age_crisis: ['midlife crisis', 'mid-life', 'quarter-life', 'age crisis', 'ageing', 'aging'],
-  trust: ['trust', 'trust issues'],
-  jealousy: ['jealousy', 'jealous'],
-  betrayal: ['infidelity', 'cheating', 'cheated', 'affair', 'betrayal', 'betrayed'],
-  abuse: ['abuse', 'violence', 'assault', 'rape', 'sexual abuse', 'domestic abuse'],
-  relationships_abuse: ['abusive relationship', 'domestic violence', 'toxic relationship', 'narcissist', 'narcissistic', 'gaslighting'],
-  bullying: ['bullying', 'bullied', 'harassment', 'mobbing'],
-  stalking: ['stalking', 'stalker'],
-  memory_concentration: ['focus', 'concentration', 'memory', 'brain fog'],
-  learning_difficulties: ['dyslexia', 'learning difficulties', 'learning disability'],
-  personality_disorders: ['bpd', 'borderline', 'personality disorder', 'npd'],
-  paranoia: ['paranoia', 'paranoid'],
-  race_culture: ['racism', 'race', 'cultural identity', 'ethnicity', 'discrimination'],
-  faith_spirituality: ['religion', 'religious', 'faith', 'spiritual', 'spirituality'],
-  relationships_family: ['family', 'parents', 'mother', 'father', 'siblings', 'in-laws', 'children'],
-  // couple concerns (issue.pair.*)
-  brink_divorce: ['on the brink', 'considering divorce', 'thinking about divorce', 'save our marriage'],
-  conflict: ['fighting', 'fights', 'arguments', 'arguing', 'conflict'],
-  long_distance: ['long distance', 'long-distance'],
-  child_lose: ['miscarriage', 'child loss', 'lost a child'],
-  // methods
-  cbt: ['cbt', 'cognitive behavioral', 'cognitive behavioural'],
-  behavioural_therapy: ['dbt', 'dialectical'],
-  emdr: ['emdr'],
-  ifs: ['ifs', 'internal family systems', 'parts work'],
-  systemic_therapy: ['family therapy', 'systemic'],
-  psychoanalysis: ['psychoanalysis', 'psychoanalytic', 'analyst'],
-  psychodynamics: ['psychodynamic'],
-  person_centered_therapy: ['person-centred', 'person-centered', 'humanistic', 'rogerian'],
-  sexology: ['sex therapy', 'sexology', 'psychosexual'],
-  // client groups
-  lgbt: ['lgbt', 'lgbtq', 'gay', 'lesbian', 'bisexual', 'queer', 'trans'],
-  relationships_lgbt: ['lgbt', 'lgbtq', 'gay', 'lesbian', 'same-sex', 'queer'],
-  veterans: ['veteran', 'veterans', 'military', 'soldier', 'service member'],
-  war: ['war'],
-  war_persecution_displacement: ['war', 'refugee', 'displaced', 'persecution'],
-  immigrants_expats: ['expat', 'expats', 'immigrant', 'immigrants', 'migrant'],
-  students_young_adults: ['student', 'students', 'young adult', 'university', 'college'],
-  elderly: ['older adult', 'senior', 'elderly', 'retired'],
-  pregnant_women_mothers: ['pregnant', 'new mother', 'new parent', 'expecting'],
-  parents_caregivers: ['parent', 'caregiver', 'carer'],
-  suicidal_thoughts: ['suicidal', 'suicide', 'self-harm', 'self harm'],
-};
+import { SYNONYMS } from './synonyms.js';
+
+export { SYNONYMS };
 
 const STOPWORDS = new Set([
   'and', 'the', 'with', 'for', 'incl', 'including', 'issues', 'problems', 'disorders', 'people', 'their', 'from', 'about', 'related',
@@ -104,8 +16,10 @@ const STOPWORDS = new Set([
 export function normalize(s: string): string {
   return s
     .toLowerCase()
+    .replace(/[’`ʼ]/g, "'")
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
+    .replace(/ł/g, 'l')
     .replace(/[^\p{L}\p{N}+\s'-]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -119,16 +33,33 @@ function containsPhrase(haystack: string, phrase: string): boolean {
 
 const stem = (w: string) => w.slice(0, 5);
 
+const SYN_CACHE = new Map<string, string[]>();
+/** Normalised synonym phrases for a code suffix. */
+function synonymsOf(suffix: string): string[] {
+  let v = SYN_CACHE.get(suffix);
+  if (!v) {
+    v = (SYNONYMS[suffix] ?? []).map(normalize).filter(Boolean);
+    SYN_CACHE.set(suffix, v);
+  }
+  return v;
+}
+
 export interface ResolvedTerm {
   term: string;
   code: string;
   label: string;
+  local_label?: string;
 }
 
 /**
- * Resolve user/LLM-supplied terms to facet codes. Accepts exact codes, slugs,
- * English labels, common synonyms, or (as a last resort) shared word stems.
- * A single phrase such as "anxiety and insomnia" can resolve to several codes.
+ * Resolve user/LLM-supplied terms to facet codes. Accepts, in this order:
+ *  1. an exact code, slug or label (English or the region's language);
+ *  2. an exact synonym ("burnout", "вигорання", "żałoba", "doliu");
+ *  3. a synonym or label contained in the term ("my breakup", "anxiety and insomnia");
+ *  4. the term contained in a label ("insomnia" in "Sleep Problems and Insomnia");
+ *  5. shared word stems, as a last resort ("depressive", "phobic").
+ * A later step runs only when the earlier ones found nothing, so a precise match
+ * is never diluted by a looser one.
  */
 export function resolveTerms(
   terms: string[],
@@ -141,58 +72,73 @@ export function resolveTerms(
   const push = (term: string, o: FacetOption) => {
     if (seen.has(o.code)) return;
     seen.add(o.code);
-    resolved.push({ term, code: o.code, label: o.label });
+    resolved.push({ term, code: o.code, label: o.label, ...(o.local_label ? { local_label: o.local_label } : {}) });
   };
+  const labelsOf = (o: FacetOption) => [o.label, ...(o.local_label ? [o.local_label] : [])];
+  const suffixOf = (o: FacetOption) => o.code.split('.').pop()!;
 
   for (const rawTerm of terms) {
     const term = rawTerm.trim();
     if (!term) continue;
     const n = normalize(term);
+    if (!n) {
+      unmatched.push(term);
+      continue;
+    }
     // 1. exact code / slug / suffix / label
     const exact = options.find(
       (o) =>
         o.code.toLowerCase() === term.toLowerCase() ||
         normalize(o.slug) === n ||
         normalize(o.slug.replace(/-/g, ' ')) === n ||
-        normalize(o.code.split('.').pop()!.replace(/_/g, ' ')) === n ||
-        normalize(o.label) === n ||
-        (o.local_label !== undefined && normalize(o.local_label) === n),
+        normalize(suffixOf(o).replace(/_/g, ' ')) === n ||
+        labelsOf(o).some((l) => normalize(l) === n),
     );
     if (exact) {
       push(term, exact);
       continue;
     }
-    // 2. phrase match: synonyms + label phrases contained in the term
+    // 2. exact synonym
+    const exactSyn = options.filter((o) => synonymsOf(suffixOf(o)).includes(n));
+    if (exactSyn.length) {
+      exactSyn.slice(0, maxPerTerm).forEach((o) => push(term, o));
+      continue;
+    }
+    // 3. a synonym or label phrase contained in the term
     const hits: { o: FacetOption; weight: number }[] = [];
     for (const o of options) {
-      const suffix = o.code.split('.').pop()!;
       const phrases = [
-        ...(SYNONYMS[suffix] ?? []),
-        normalize(o.label.replace(/\(.*?\)/g, '')),
-        suffix.replace(/_/g, ' '),
-      ].map(normalize);
+        ...synonymsOf(suffixOf(o)),
+        ...labelsOf(o).map((l) => normalize(l.replace(/\(.*?\)/g, ''))),
+        normalize(suffixOf(o).replace(/_/g, ' ')),
+      ];
       let best = 0;
       for (const p of phrases) {
         if (p.length >= 3 && containsPhrase(n, p)) best = Math.max(best, p.length);
       }
-      // the term is a sub-phrase of a label, e.g. "insomnia" in "Sleep Problems and Insomnia"
-      const labelN = normalize(o.label);
-      if (!best && n.length >= 4 && containsPhrase(labelN, n)) best = n.length;
       if (best) hits.push({ o, weight: best });
+    }
+    // 4. the term is a sub-phrase of a label
+    if (!hits.length && n.length >= 4) {
+      for (const o of options) {
+        if (labelsOf(o).some((l) => containsPhrase(normalize(l), n))) hits.push({ o, weight: n.length });
+      }
     }
     if (hits.length) {
       hits.sort((a, b) => b.weight - a.weight);
       hits.slice(0, maxPerTerm).forEach((h) => push(term, h.o));
       continue;
     }
-    // 3. stem overlap with label words (handles "depressive", "phobic", etc.)
+    // 5. stem overlap with label words
     const termStems = new Set(
-      n.split(' ').filter((w) => w.length >= 4 && !STOPWORDS.has(w)).map(stem),
+      n.split(' ').filter((w) => w.length >= 5 && !STOPWORDS.has(w)).map(stem),
     );
     const stemHits = options.filter((o) =>
-      normalize(o.label)
-        .split(' ')
-        .some((w) => w.length >= 4 && !STOPWORDS.has(w) && termStems.has(stem(w))),
+      labelsOf(o).some((l) =>
+        normalize(l)
+          .split(' ')
+          .some((w) => w.length >= 5 && !STOPWORDS.has(w) && termStems.has(stem(w))),
+      ),
     );
     if (stemHits.length) stemHits.slice(0, maxPerTerm).forEach((o) => push(term, o));
     else unmatched.push(term);
@@ -232,23 +178,43 @@ export interface SearchCriteria {
   gender?: 'male' | 'female';
   ageRange?: AgeRange;
   language?: string; // language.* code
+  /** Share (0–1) of the requested terms that could not be recognised; lowers every score. */
+  unrecognisedShare?: number;
 }
 
 export interface RankedTherapist {
   therapist: Therapist;
-  score: number; // 0–100
+  /** 0–100, or null when nothing was asked for that can be scored (filters only). */
+  score: number | null;
+  /** `full`: meets pleso.me's own catalog rules for everything asked. `partial`: works with only some of the concerns. */
+  fit: 'full' | 'partial';
   concernLevels: { code: string; level: number }[];
   matchedMethods: string[];
   matchedGroups: string[];
 }
 
-const ISSUE_MAX = 5;
+/**
+ * The thresholds pleso.me's own catalog filter uses (core_api `SKILL_THRESHOLDS`):
+ * level 1 means "does not work with this". A therapist counts for a concern from
+ * level 3, and for a method or client group from level 2.
+ */
+export const CONCERN_MIN = 3;
+export const METHOD_MIN = 2;
+export const GROUP_MIN = 2;
+
+/** How much each published concern level is worth. Pleso ranks a level-5 therapist far above a 3 or 4. */
+const CONCERN_WEIGHT: Record<number, number> = { 5: 1, 4: 0.8, 3: 0.6, 2: 0.2, 1: 0, 0: 0 };
+/** Method / client-group level → multiplier (3 = main, 2 = also uses, below = does not). */
+const SKILL_FACTOR = (level: number) => (level >= 3 ? 1 : level >= 2 ? 0.9 : 0.7);
+const UNRECOGNISED_PENALTY = 0.3;
 
 /**
- * Rank therapists. Hard filters: therapy type, gender, age range, language.
- * Concerns drive the score (mean published level, with a penalty for any
- * concern the therapist works with at a low level). Preferred methods and client
- * groups add a bonus but never exclude anyone.
+ * Rank therapists the way pleso.me's catalog filters them.
+ * Hard filters: therapy type, gender, age range, language.
+ * Full match: every concern at level 3+, every client group at level 2+, and at
+ * least one of the preferred methods at level 2+ (several concerns/groups are AND,
+ * several methods are OR — same as the site).
+ * Partial match: works with at least one of the concerns. Anyone else is left out.
  */
 export function rankTherapists(therapists: Therapist[], c: SearchCriteria, now = new Date()): RankedTherapist[] {
   const pool = therapists.filter(
@@ -258,34 +224,49 @@ export function rankTherapists(therapists: Therapist[], c: SearchCriteria, now =
       (!c.ageRange || ageRangeOf(t, now) === c.ageRange) &&
       (!c.language || t.languages.includes(c.language)),
   );
-  const ranked = pool.map((t, index) => {
-    const concernLevels = c.concerns.map((code) => ({ code, level: t.scores[code] ?? 0 }));
-    let concernScore = 0.5; // neutral when no concerns given
-    if (concernLevels.length) {
-      const mean = concernLevels.reduce((s, x) => s + Math.min(x.level, ISSUE_MAX), 0) / (concernLevels.length * ISSUE_MAX);
-      const weak = concernLevels.filter((x) => x.level < 3).length / concernLevels.length;
-      concernScore = Math.max(0, mean - 0.25 * weak);
+  const coverage = 1 - UNRECOGNISED_PENALTY * Math.min(1, Math.max(0, c.unrecognisedShare ?? 0));
+  const nothingToScore = !c.concerns.length && !c.methods.length && !c.clientGroups.length;
+  const ranked: (RankedTherapist & { index: number })[] = [];
+  pool.forEach((t, index) => {
+    const level = (code: string) => t.scores[code] ?? 0;
+    const concernLevels = c.concerns.map((code) => ({ code, level: level(code) }));
+    const matchedMethods = c.methods.filter((m) => level(m) >= METHOD_MIN);
+    const matchedGroups = c.clientGroups.filter((g) => level(g) >= GROUP_MIN);
+    const concernsOk = concernLevels.every((x) => x.level >= CONCERN_MIN);
+    const methodsOk = !c.methods.length || matchedMethods.length > 0;
+    const groupsOk = matchedGroups.length === c.clientGroups.length;
+    const full = concernsOk && methodsOk && groupsOk;
+    if (!full && !concernLevels.some((x) => x.level >= CONCERN_MIN)) return; // nothing in common
+
+    let score: number | null = null;
+    if (!nothingToScore) {
+      const concernScore = concernLevels.length
+        ? concernLevels.reduce((s, x) => s + (CONCERN_WEIGHT[Math.min(5, Math.max(0, Math.round(x.level)))] ?? 0), 0) / concernLevels.length
+        : 1;
+      const methodFactor = c.methods.length ? SKILL_FACTOR(Math.max(...c.methods.map(level))) : 1;
+      const groupFactor = c.clientGroups.length
+        ? c.clientGroups.reduce((s, g) => s + SKILL_FACTOR(level(g)), 0) / c.clientGroups.length
+        : 1;
+      score = Math.round(Math.min(1, concernScore * methodFactor * groupFactor * coverage) * 100);
     }
-    const matchedMethods = c.methods.filter((m) => (t.scores[m] ?? 0) >= 1);
-    const matchedGroups = c.clientGroups.filter((g) => (t.scores[g] ?? 0) >= 2);
-    const methodBonus = c.methods.length ? (matchedMethods.length / c.methods.length) * 0.1 : 0;
-    const groupBonus = c.clientGroups.length ? (matchedGroups.length / c.clientGroups.length) * 0.1 : 0;
-    const score = Math.round(Math.min(1, concernScore + methodBonus + groupBonus) * 100);
-    return { therapist: t, score, concernLevels, matchedMethods, matchedGroups, index };
+    ranked.push({ therapist: t, score, fit: full ? 'full' : 'partial', concernLevels, matchedMethods, matchedGroups, index });
   });
   ranked.sort(
     (a, b) =>
-      b.score - a.score ||
+      (a.fit === b.fit ? 0 : a.fit === 'full' ? -1 : 1) ||
+      (b.score ?? 0) - (a.score ?? 0) ||
       (b.therapist.experienceYears ?? 0) - (a.therapist.experienceYears ?? 0) ||
       a.index - b.index,
   );
   return ranked.map(({ index: _i, ...r }) => r);
 }
 
+/** Words for a published concern level, following how pleso.me labels them on a profile. */
 export function levelWord(level: number): string {
-  if (level >= 5) return 'core specialty';
-  if (level >= 4) return 'extensive experience';
-  if (level >= 3) return 'experienced';
-  if (level >= 1) return 'some experience';
+  if (level >= 5) return 'main expertise';
+  if (level >= 4) return 'strong experience';
+  if (level >= 3) return 'works with this';
+  if (level >= 2) return 'limited experience';
+  if (level >= 1) return 'does not work with this';
   return 'not listed';
 }

@@ -199,7 +199,8 @@ function describe(
   if (concerns.length) parts.push(`Main expertise: ${concerns.join(', ')}.`);
   const alsoConcerns = topLabels(t, `issue.${servicePrefix}.`, catalog.labels, 3, 30).filter((l) => !concerns.includes(l));
   if (alsoConcerns.length) parts.push(`Also works with: ${alsoConcerns.slice(0, 15).join(', ')}.`);
-  const methods = topLabels(t, `modality.${servicePrefix}.`, catalog.labels, 1, 10);
+  // Methods are always `modality.personal.*` on pleso.me, and only level 3 (main methods) is shown on a profile.
+  const methods = topLabels(t, 'modality.personal.', catalog.labels, 3, 10);
   if (methods.length) parts.push(`Methods: ${methods.join(', ')}.`);
   // Some group labels are phrased as intake questions; those don't read as a client group.
   const groups = topLabels(t, `group.${servicePrefix}.`, catalog.labels, 3, 8).filter((l) => !l.includes('?'));
