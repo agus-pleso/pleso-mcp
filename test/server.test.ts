@@ -209,5 +209,6 @@ describe('MCP server', () => {
     expect(utmSourceFromUserAgent('openai-mcp/1.0.0')).toBe('chatgpt');
     expect(utmSourceFromUserAgent('curl/8.0 <script>')).toBe('ai_assistant');
     expect(utmSourceFromUserAgent(undefined)).toBe('ai_assistant');
+    expect(utmSourceFromUserAgent('Google')).toBe('ai_assistant'); // what Firebase's proxy sends for everyone
   });
 });

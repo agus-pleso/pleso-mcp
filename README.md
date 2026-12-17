@@ -110,7 +110,9 @@ what a visitor sees on the site:
 - Free slots come from the public `available_slots` endpoint (`src/slots.ts`, cached 10 min, `SLOTS=false` turns it off).
   Slot times have no time zone, so only the next free *day* and slot counts are reported.
 - Terms in Ukrainian, Russian, Polish and Romanian are understood through `src/synonyms.ts`.
-- Links carry `utm_source` = the calling assistant (`claude`, `chatgpt`, `gemini`, …; `ai_assistant` when unknown).
+- Links carry `utm_source` = the calling assistant (`claude`, `chatgpt`, …) when the User-Agent shows it, else
+  `ai_assistant`. **On Firebase App Hosting it is always `ai_assistant`**: the proxy replaces every caller's User-Agent
+  with "Google". Telling assistants apart needs another signal (for example a separate URL path per listing).
 
 ## Known limitations / roadmap
 

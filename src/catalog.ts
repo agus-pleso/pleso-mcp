@@ -420,7 +420,8 @@ export function utmSourceFromUserAgent(userAgent: string | undefined): string {
   const ua = (userAgent ?? '').toLowerCase();
   if (/claude|anthropic/.test(ua)) return 'claude';
   if (/openai|chatgpt/.test(ua)) return 'chatgpt';
-  if (/gemini|google/.test(ua)) return 'gemini';
+  // Not "google": Firebase App Hosting's proxy replaces every caller's User-Agent with "Google".
+  if (/gemini/.test(ua)) return 'gemini';
   if (/perplexity/.test(ua)) return 'perplexity';
   if (/copilot|vscode|visual studio/.test(ua)) return 'copilot';
   if (/cursor/.test(ua)) return 'cursor';
