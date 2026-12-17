@@ -237,4 +237,30 @@ describe('MCP server', () => {
     expect(emdr.therapists_using_requested_methods).toEqual({ with_these_filters: 0, in_region: 0 });
     expect(emdr.notes.join(' ')).toMatch(/lists EMDR as a method/);
   });
+
+  it('puts the main diploma first', async () => {
+    const raw = therapistRaw('a9000000-0000-0000-0000-000000000001', 'Dana D', {
+      diplomas: [
+        { type: 'additional_diploma', title: 'Weekend seminar', description: '2020' },
+        { type: 'main_diploma', title: 'MA Psychology', description: '2012' },
+      ],
+    }, { 'issue.personal.anxiety_fear': '5' });
+    const cat = await new PlesoWebCatalog(async () => catalogHtml([raw])).getCatalog('en');
+    expect(cat.therapists[0]!.diplomas.map((d) => d.title)).toEqual(['MA Psychology', 'Weekend seminar']);
+  });
+
+  it('keeps re-reading shuffled pages, page 1 included, until everyone is found', async () => {
+    let reads = 0;
+    // Every read of every page returns a different window of the list, as pleso.me does.
+    const shuffling = async (url: string) => {
+      const page = Number(new URL(url).searchParams.get('page') ?? 1);
+      const shift = (reads++ * 7) % all.length;
+      const rotated = [...all.slice(shift), ...all.slice(0, shift)];
+      // Page 2 always repeats part of page 1 on the first pass.
+      const start = reads <= 2 ? 0 : (page - 1) * 20;
+      return catalogHtml(rotated.slice(start, start + (page === 1 ? 20 : 5)), { count: all.length });
+    };
+    const cat = await new PlesoWebCatalog(shuffling).getCatalog('en');
+    expect(cat.therapists).toHaveLength(25);
+  });
 });

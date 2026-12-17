@@ -157,6 +157,11 @@ export function parseTherapist(raw: any, region: Region, now = new Date()): Ther
   );
   const birth = str(raw?.birthdate);
   const birthYear = birth ? Number(birth.slice(0, 4)) || null : null;
+  // Stable sort: the main diploma (the degree) before additional courses and seminars.
+  const mainFirst = (arr: any): any =>
+    Array.isArray(arr)
+      ? [...arr].sort((a: any, b: any) => Number(b?.type === 'main_diploma') - Number(a?.type === 'main_diploma'))
+      : arr;
   const textBlocks = (arr: any): { title: string; description: string }[] =>
     Array.isArray(arr)
       ? arr
@@ -181,7 +186,7 @@ export function parseTherapist(raw: any, region: Region, now = new Date()): Ther
     scores,
     languages,
     descriptions: textBlocks(raw?.descriptions),
-    diplomas: textBlocks(raw?.diplomas),
+    diplomas: textBlocks(mainFirst(raw?.diplomas)),
   };
 }
 
@@ -296,7 +301,7 @@ const TTL_MS = Number(process.env.CATALOG_TTL_SECONDS ?? 1800) * 1000;
 const FETCH_TIMEOUT_MS = 15_000;
 const MAX_PAGES = 40;
 const CONCURRENCY = 6;
-const MAX_ROUNDS = Number(process.env.CATALOG_MAX_ROUNDS ?? 6);
+const MAX_ROUNDS = Number(process.env.CATALOG_MAX_ROUNDS ?? 12);
 
 export function catalogPageUrl(region: Region, page: number): string {
   return `${PLESO_BASE}/${region}/therapists/all${page > 1 ? `?page=${page}` : ''}`;
@@ -366,7 +371,8 @@ export class PlesoWebCatalog implements CatalogSource {
     // pleso.me's default sort is partly randomised per request, so pages overlap.
     // Re-read pages and merge until every therapist is seen (bounded).
     for (let round = 0; round < MAX_ROUNDS && ids.size < first.totalCount && pageCount > 1; round++) {
-      const remaining = Array.from({ length: pageCount - 1 }, (_, i) => i + 2);
+      // Each pass sees only about 80% of the therapists, so later passes re-read page 1 as well.
+      const remaining = Array.from({ length: pageCount }, (_, i) => i + 1).filter((n) => round > 0 || n > 1);
       while (remaining.length) {
         const batch = remaining.splice(0, CONCURRENCY);
         const results = await Promise.all(

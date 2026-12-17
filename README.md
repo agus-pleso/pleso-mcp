@@ -40,7 +40,7 @@ node scripts/smoke.mjs http://localhost:8080/mcp   # live end-to-end check again
 npx @modelcontextprotocol/inspector              # interactive testing
 ```
 
-Env vars: `PORT` (8080), `CATALOG_TTL_SECONDS` (1800), `CATALOG_MAX_ROUNDS` (6), `WARM_UP` (true),
+Env vars: `PORT` (8080), `CATALOG_TTL_SECONDS` (1800), `CATALOG_MAX_ROUNDS` (12), `WARM_UP` (true),
 `PLESO_BASE_URL` (https://pleso.me), `OPENAI_APPS_CHALLENGE` (ChatGPT domain-verification token).
 
 ## Deploy (Firebase App Hosting — Product Team - Products)
